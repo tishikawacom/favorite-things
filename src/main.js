@@ -1,12 +1,14 @@
 import './style.css';
 import Sortable from 'sortablejs';
+import { createSync } from './sync.js';
 
 const seed={active:'映画',categories:[{name:'映画',emoji:'🎬',items:[{title:'花束みたいな恋をした',note:'日常のディテールが好き。'},{title:'リトル・ミス・サンシャイン',note:'家族で旅をするロードムービー。'},{title:'グランド・ブダペスト・ホテル',note:'色彩と小物の世界観。'},{title:'her／世界でひとつの彼女',note:''}]},{name:'カフェ',emoji:'☕',items:[]},{name:'音楽',emoji:'♫',items:[]}]};
 let data; try { data=JSON.parse(localStorage.getItem('favory-data')) || seed; if(!Array.isArray(data.categories)) data=seed; } catch {data=seed}
 let flipped=null, dialog=null;
 const app=document.querySelector('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const save=()=>localStorage.setItem('favory-data',JSON.stringify(data));
+const sync=createSync({getData:()=>data,setData:value=>{data=value;flipped=null;dialog=null;render()},fallback:()=>structuredClone(seed)});
+const save=()=>sync.save(data);
 const cat=()=>data.categories.find(x=>x.name===data.active);
 const safeUrl=s=>{try{let u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}};
 function thumbnail(item){const image=safeUrl(item.image);if(image)return image;try{let u=new URL(item.url);let id=u.hostname==='youtu.be'?u.pathname.slice(1):u.hostname.endsWith('youtube.com')?u.searchParams.get('v'):null;return id&&/^[\w-]{11}$/.test(id)?`https://i.ytimg.com/vi/${id}/hqdefault.jpg`:''}catch{return ''}}
@@ -16,3 +18,4 @@ function form(){const isCat=dialog.type==='category',editing=dialog.index!==unde
 function removeItem(i){if(confirm('このアイテムを削除しますか？')){cat().items.splice(i,1);flipped=null;dialog=null;save();render()}}
 function bind(){document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{data.active=b.dataset.category;flipped=null;save();render()});document.querySelectorAll('#add-category,#add-category-rail').forEach(b=>b.onclick=()=>{dialog={type:'category'};render()});document.querySelector('#edit-category')?.addEventListener('click',()=>{dialog={type:'category',index:0};render()});document.querySelector('#add-item')?.addEventListener('click',()=>{dialog={type:'item'};render()});document.querySelectorAll('[data-flip]').forEach(b=>b.onclick=()=>{let i=+b.dataset.flip;flipped=flipped===i?null:i;render()});document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{dialog={type:'item',index:+b.dataset.edit};render()});document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>removeItem(+b.dataset.delete));let list=document.querySelector('#list');if(list)Sortable.create(list,{animation:220,handle:'.handle',ghostClass:'ghost',delay:120,delayOnTouchOnly:true,touchStartThreshold:4,onEnd:e=>{if(e.oldIndex===e.newIndex)return;const [x]=cat().items.splice(e.oldIndex,1);cat().items.splice(e.newIndex,0,x);flipped=null;save();render()}});document.querySelector('#cancel')?.addEventListener('click',()=>{dialog=null;render()});document.querySelector('#overlay')?.addEventListener('click',e=>{if(e.target.id==='overlay'){dialog=null;render()}});document.querySelector('#delete')?.addEventListener('click',()=>{if(dialog.type==='item')return removeItem(dialog.index);if(confirm('カテゴリーと中のアイテムを削除しますか？')){data.categories=data.categories.filter(x=>x!==cat());data.active=data.categories[0]?.name||'';dialog=null;flipped=null;save();render()}});document.querySelector('#form')?.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),name=f.get('title').trim();if(!name)return;if(dialog.type==='category'){if(data.categories.some(x=>x.name===name&&x!==cat())||(!('index' in dialog)&&data.categories.some(x=>x.name===name))){alert('同じ名前のカテゴリーがあります');return}if('index' in dialog){cat().name=name;cat().emoji=f.get('emoji').trim()||'✦'}else data.categories.push({name,emoji:f.get('emoji').trim()||'✦',items:[]});data.active=name}else{let obj={title:name,note:f.get('note').trim(),url:f.get('url').trim(),image:f.get('image').trim()};if('index' in dialog)Object.assign(cat().items[dialog.index],obj);else cat().items.push(obj)}dialog=null;flipped=null;save();render()})}
 render();
+sync.mount();
