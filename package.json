@@ -8,5 +8,8 @@
   },
   "devDependencies": {
     "vite": "latest"
+  },
+  "dependencies": {
+    "sortablejs": "^1.15.7"
   }
 }
