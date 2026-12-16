@@ -64,9 +64,12 @@ export function createSync({getData, setData, fallback}) {
       dirty=true; storeAccount(); void flush();
     },
     mount() {
-      panel=document.createElement('aside');panel.className='sync-panel';
-      panel.innerHTML='<div id="google-login"></div><button id="logout" hidden>ログアウト</button><span id="sync-status" role="status">ログインすると端末間で同期できます</span>';
+      panel=document.createElement('aside');panel.className='account-area';
+      panel.innerHTML='<button class="account-toggle" aria-label="アカウント" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5 20c0-4 2.8-6 7-6s7 2 7 6"/></svg></button><div class="account-popover" hidden><span id="sync-status" role="status">ログインすると端末間で同期できます</span><div id="google-login"></div><button id="logout" hidden>ログアウト</button></div>';
       document.body.append(panel);status=panel.querySelector('#sync-status');googleButton=panel.querySelector('#google-login');logout=panel.querySelector('#logout');
+      const toggle=panel.querySelector('.account-toggle'),popover=panel.querySelector('.account-popover');
+      toggle.onclick=()=>{popover.hidden=!popover.hidden;toggle.setAttribute('aria-expanded',String(!popover.hidden))};
+      document.addEventListener('click',e=>{if(!panel.contains(e.target)){popover.hidden=true;toggle.setAttribute('aria-expanded','false')}});
       logout.onclick=()=>{
         if (busy) {alert('同期が終わるまでお待ちください');return}
         if (dirty && !confirm('未同期の変更はこの端末に保持されます。ログアウトしますか？')) return;
